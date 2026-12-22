@@ -1,43 +1,75 @@
+import React, { useCallback, useEffect } from "react";
+import { Stack, useRouter } from "expo-router";
 import * as Notifications from "expo-notifications";
-import { Stack, router } from "expo-router";
-import { useEffect } from "react";
-import { Platform } from "react-native";
 import { isSubject } from "../subjects";
 
-// Outside the component: runs once, when the file is loaded
+// This policy is registered once when the root layout module is loaded.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
     shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
+    shouldSetBadge: false
+  })
 });
 
-function openFrom(notification: Notifications.Notification) {
-  const subject = notification.request.content.data?.subject;
-  if (isSubject(subject)) {
-    router.push({ pathname: "/subject/[name]", params: { name: subject } });
-  }
-}
-
 export default function RootLayout() {
+  const router = useRouter();
+
+  const openFrom = useCallback(
+    (notification: Notifications.Notification) => {
+      const subject = notification.request.content.data?.subject;
+
+      // Notification data is external input: validate it before navigation.
+      if (isSubject(subject)) {
+        router.push({
+          pathname: "/subject/[name]",
+          params: { name: subject }
+        });
+      }
+    },
+    [router]
+  );
+
   useEffect(() => {
-    if (Platform.OS === "web") return; // notifications don't work on web
+    let active = true;
 
-    // The tap that STARTED the app
-    const last = Notifications.getLastNotificationResponse();
-    if (last) {
-      openFrom(last.notification);
-      Notifications.clearLastNotificationResponse();
-    }
+    const handleInitialResponse = async () => {
+      const response =
+        await Notifications.getLastNotificationResponseAsync();
 
-    // Taps while the app is running
-    const sub = Notifications.addNotificationResponseReceivedListener((r) =>
-      openFrom(r.notification)
-    );
-    return () => sub.remove();
-  }, []);
+      if (active && response) {
+        openFrom(response.notification);
+        await Notifications.clearLastNotificationResponseAsync();
+      }
+    };
 
-  return <Stack />;
+    void handleInitialResponse();
+
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener((response) => {
+        openFrom(response.notification);
+      });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [openFrom]);
+
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: "#FFFFFF" },
+        headerTintColor: "#172554",
+        contentStyle: { backgroundColor: "#F3F4F6" }
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: "Study Buddy" }} />
+      <Stack.Screen
+        name="subject/[name]"
+        options={{ title: "Study Session" }}
+      />
+    </Stack>
+  );
 }

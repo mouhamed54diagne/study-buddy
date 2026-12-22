@@ -1,56 +1,105 @@
-# Welcome to your Expo app 👋
+# Study Buddy — Lab 13: Local Notifications
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Study Buddy is a React Native application built with Expo. It helps students schedule local notifications to remember their study sessions. All reminders are scheduled locally on the device; no server is required.
 
-## Get started
+## Features
 
-1. Install dependencies
+- Choose a subject: Maths, Physics, Mobile, or OOP.
+- Schedule a reminder in 10 seconds or 1 hour.
+- Schedule a repeating daily reminder at a chosen time.
+- View all pending reminders.
+- Cancel one reminder or cancel all reminders.
+- Open the relevant subject screen by tapping a notification.
+- Snooze a reminder for 10 minutes.
+- Handle notification taps when the app is foregrounded, backgrounded, or launched from a terminated state.
+- Validate notification data and daily time input.
 
-   ```bash
-   npm install
-   ```
+## Tech stack
 
-2. Start the app
+- React Native
+- Expo
+- Expo Router
+- expo-notifications
+- TypeScript
 
-   ```bash
-   npx expo start
-   ```
+## Getting started
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Install dependencies:
 
 ```bash
-npm run reset-project
+npm install
+npx expo install --fix
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Start the app:
 
-### Other setup steps
+```bash
+npx expo start -c
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Open it on an Android phone using Expo Go or an Android emulator. Local notifications are used; no push-notification server is involved.
 
-## Learn more
+## Project structure
 
-To learn more about developing your project with Expo, look at the following resources:
+```text
+src/
+├── subjects.ts
+├── reminders.ts
+└── app/
+    ├── _layout.tsx
+    ├── index.tsx
+    └── subject/
+        └── [name].tsx
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Important implementation notes
 
-## Join the community
+### 1. Why is the permission requested from Schedule?
 
-Join our community of developers creating universal apps.
+The app asks for notification permission only when the user chooses to schedule a reminder. This avoids showing a permission dialog before the user understands why notifications are needed and avoids asking on every app launch.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### 2. Why create the Android channel before requesting permission?
+
+On Android 13 and later, the notification channel must exist before the notification permission prompt can be shown. The `reminders` channel is created first with HIGH importance.
+
+### 3. What happens when a notification fires in the foreground?
+
+Without a foreground notification handler, a notification may not be presented as a banner while the app is open. The root layout registers a handler that displays a banner, keeps the notification in the system list, and plays its sound.
+
+### 4. Why read pending reminders from the operating system?
+
+The operating system owns the scheduled notifications and keeps them across app launches. React component state is temporary and can be lost when the process stops. The app therefore calls `getAllScheduledNotificationsAsync()` when the screen gains focus and after scheduling or cancellation.
+
+### 5. Why do daily reminders remain pending after delivery?
+
+A daily notification is a repeating schedule. It remains registered so that it can fire again on the next matching day. A one-time time-interval notification is removed after it fires.
+
+### 6. Why handle both the last response and the response listener?
+
+The response listener handles taps while the app is already running. It cannot by itself handle the tap that launched a terminated app, because that event happened before the listener was registered. The app also checks `getLastNotificationResponseAsync()` on launch and clears the response after handling it.
+
+### 7. Why validate notification data?
+
+Notification data can come from outside the current screen's TypeScript code. The app treats it as `unknown` and checks that the subject is one of the supported values before navigating.
+
+### 8. Why does Snooze not request permission again?
+
+Snooze is available from a subject screen opened by a notification that was previously scheduled through the app. The user has already granted notification permission to schedule that original reminder. Snooze reuses the existing permission.
+
+## Assessment checklist
+
+- [ ] App opens without requesting notification permission.
+- [ ] Schedule requests permission when needed.
+- [ ] Android notification channel is created before permission request.
+- [ ] In 10 s reminder appears in background and foreground.
+- [ ] In 1 hour reminder appears in the pending list.
+- [ ] Daily reminder accepts valid HH:MM input and rejects invalid input.
+- [ ] Pending reminders can be cancelled individually or all at once.
+- [ ] Pending list is refreshed on screen focus and after a notification is received.
+- [ ] Tapping a notification opens the correct subject screen.
+- [ ] Taps are handled when the app is open, in the background, and terminated.
+- [ ] Snooze schedules the same subject in 10 minutes.
+
+## Author
+
+Seydina Mouhamed Diagne
